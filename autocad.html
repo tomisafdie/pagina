@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAD Interactivo - Tomas Suarez Safdie</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- COLORES Y VARIABLES --- */
+        :root {
+            --bg-color: #2b2b2b;
+            --grid-color: #4a4a4a;
+            --text-color: #ffffff;
+            --command-color: #00bfff;
+            --input-bg-color: #383838;
+            --input-border-color: #555555;
+            --object-color: rgba(255, 255, 255, 0.1);
+            --highlight-color: #ffffff; /* Color para el lápiz y algunos efectos */
+            --orange-color: #ffa500;
+        }
+
+        /* --- ESTILOS GENERALES Y LAYOUT --- */
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Roboto Mono', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* --- HEADER/TOP BAR --- */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #1a1a1a;
+            border-bottom: 1px solid var(--grid-color);
+            padding: 0.5rem 1rem;
+            color: var(--text-color);
+            z-index: 10;
+        }
+        .top-bar .title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--command-color);
+        }
+        .top-bar .menu-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center; /* Centrar verticalmente los elementos */
+            position: relative;
+        }
+        .top-bar .btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-family: 'Roboto Mono', monospace;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            transition: color 0.3s ease;
+        }
+        .top-bar .btn:hover {
+            color: var(--command-color);
+        }
+
+        /* Estilos para los iconos SVG */
+        .top-bar .menu-controls a {
+            color: var(--text-color);
+            transition: color 0.3s ease;
+            display: flex; /* Para centrar el SVG si fuera necesario */
+            align-items: center;
+        }
+        .top-bar .menu-controls a:hover {
+            color: var(--command-color);
+        }
+        .top-bar .menu-controls svg {
+            width: 20px; /* Tamaño de los iconos */
+            height: 20px;
+        }
+        
+        .dropdown {
+            position: relative;
+        }
+        .dropdown-content {
+            display: none; /* Ahora el menú está oculto por defecto */
+            position: absolute;
+            right: 0;
+            background-color: #333;
+            min-width: 250px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 1;
+            padding: 1rem;
+            border: 1px solid var(--command-color);
+        }
+        
+        /* Estilos para el nuevo botón de menú */
+        .menu-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-family: 'Roboto Mono', monospace;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            transition: color 0.3s ease;
+        }
+        .menu-btn:hover {
+            color: var(--command-color);
+        }
+
+        /* --- PANTALLA DE DIBUJO --- */
+        .screen-container {
+            flex-grow: 1;
+            position: relative;
+            cursor: crosshair;
+            background-image: 
+                repeating-linear-gradient(0deg, var(--grid-color) 0, transparent 1px, transparent 40px),
+                repeating-linear-gradient(90deg, var(--grid-color) 0, transparent 1px, transparent 40px);
+            background-size: 40px 40px;
+        }
+
+        /* --- CURSOR Y OBJETOS --- */
+        .cursor-crosshair {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .cursor-crosshair::before, .cursor-crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: var(--text-color);
+        }
+        .cursor-crosshair::before {
+            height: 100%;
+            width: 1px;
+            left: var(--x);
+            top: 0;
+        }
+        .cursor-crosshair::after {
+            height: 1px;
+            width: 100%;
+            top: var(--y);
+            left: 0;
+        }
+        .object {
+            position: absolute;
+            transition: transform 0.2s ease-out, background-color 0.3s ease, border-color 0.3s ease;
+            pointer-events: none;
+            /* Se ha eliminado la animación por defecto de los objetos */
+            opacity: 1; 
+            backdrop-filter: blur(2px);
+        }
+        .object.rect {
+            background-color: var(--object-color);
+            border: 1px solid var(--text-color);
+        }
+        .object.circle {
+            background-color: var(--object-color);
+            border: 1px solid var(--text-color);
+            border-radius: 50%;
+        }
+        .object.flame {
+            background-color: transparent;
+            border-color: transparent;
+            opacity: 0;
+            animation: flicker 0.2s infinite alternate, fadeOut 1s forwards;
+        }
+        .object.text {
+            border: 1px dashed var(--command-color);
+            background-color: rgba(0, 191, 255, 0.2);
+            color: var(--text-color);
+            font-size: 1rem;
+            padding: 5px 10px;
+            white-space: nowrap;
+        }
+        .object.line {
+            background-color: transparent;
+            border-bottom: 1px solid var(--text-color);
+            transform-origin: 0 0;
+            height: 0;
+        }
+        /* Estilo para el canvas temporal de dibujo */
+        canvas.drawing-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5; /* Para que esté por encima de otros objetos pero debajo del cursor */
+            pointer-events: none; /* No debería interceptar clics para otras acciones */
+        }
+        .object.drawing-image {
+            /* Estilos para la imagen resultante del dibujo a mano alzada */
+            background-color: transparent;
+            border: none;
+            box-shadow: none;
+            width: auto;
+            height: auto;
+            opacity: 1;
+            animation: none;
+        }
+        .object.drawing-image img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Para que la imagen se ajuste dentro de sus límites */
+        }
+
+        /* Se ha eliminado la animación 'fadeIn' de .object */
+        @keyframes flicker {
+            from { box-shadow: 0 0 10px var(--orange-color), 0 0 20px var(--orange-color); opacity: 1; }
+            to { box-shadow: 0 0 5px var(--orange-color), 0 0 10px var(--orange-color); opacity: 0.8; }
+        }
+        @keyframes fadeOut {
+            to { opacity: 0; transform: scale(1.5); }
+        }
+
+        /* --- BARRA DE COMANDOS --- */
+        .command-bar {
+            background-color: var(--bg-color);
+            border-top: 1px solid var(--grid-color);
+            padding: 0.5rem 1rem;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+        }
+        .command-prompt {
+            color: var(--command-color);
+            font-size: 0.8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-right: 0.5rem;
+        }
+        .command-input {
+            background-color: var(--input-bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--input-border-color);
+            padding: 0.3rem;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.8rem;
+            flex-grow: 1;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="title">Tomas Suarez Safdie</div>
+        <div class="menu-controls">
+            <a href="index.html" class="btn">Volver a Proyectos</a> 
+            <a href="https://www.instagram.com/tomisafdie/?hl=es-la" target="_blank">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 3H8C5.24 3 3 5.24 3 8V16C3 18.76 5.24 21 8 21H16C18.76 21 21 18.76 21 16V8C21 5.24 18.76 3 16 3ZM12 16.5C9.514 16.5 7.5 14.486 7.5 12C7.5 9.514 9.514 7.5 12 7.5C14.486 7.5 16.5 9.514 16.5 12C16.5 14.486 14.486 16.5 12 16.5ZM17.25 8.25C16.836 8.25 16.5 7.914 16.5 7.5C16.5 7.086 16.836 6.75 17.25 6.75C17.664 6.75 18 7.086 18 7.5C18 7.914 17.664 8.25 17.25 8.25Z" fill="currentColor"/>
+                </svg>
+            </a>
+            <a href="https://mail.google.com/mail/u/0/#inbox?compose=DmwnWrRlQzFbzcgflDkdJXjggKKsqJCwzhxZKRQmFkzHhTkwKMBThrPRzcXrZMbMdHvJpzzqMgHG" target="_blank">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6ZM20 6L12 13L4 6H20ZM20 18H4V8L12 15L20 8V18Z" fill="currentColor"/>
+                </svg>
+            </a>
+            <button class="menu-btn">Menú</button>
+            <div class="dropdown">
+                <div class="dropdown-content" id="command-menu">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="screen-container">
+        <div class="cursor-crosshair"></div>
+    </div>
+
+    <div class="command-bar">
+        <span class="command-prompt">COMANDO:</span>
+        <input type="text" class="command-input" placeholder="Escribe un comando...">
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const screenContainer = document.querySelector('.screen-container');
+            const cursorCrosshair = document.querySelector('.cursor-crosshair');
+            const commandInput = document.querySelector('.command-input');
+            const commandPrompt = document.querySelector('.command-prompt');
+            const commandMenu = document.getElementById('command-menu');
+            
+            let commandState = 'awaiting_command';
+            let activeCommand = null;
+            let firstPoint = null;
+            let animationInterval;
+            let activeListeners = null;
+            
+            let drawingCanvas = null;
+            let ctx = null;
+
+            const resetState = () => {
+                commandState = 'awaiting_command';
+                activeCommand = null;
+                commandPrompt.textContent = 'COMANDO:';
+                commandInput.value = '';
+                firstPoint = null;
+                clearInterval(animationInterval);
+                
+                if (activeListeners) {
+                    activeListeners();
+                    activeListeners = null;
+                }
+
+                if (drawingCanvas) {
+                    drawingCanvas.remove();
+                    drawingCanvas = null;
+                    ctx = null;
+                }
+                commandMenu.style.display = 'none';
+            };
+
+            const finalizeDrawing = () => {
+                if (!drawingCanvas) return;
+
+                const imgData = drawingCanvas.toDataURL('image/png');
+                const drawingImage = document.createElement('div');
+                drawingImage.className = 'object drawing-image';
+                const imgElement = document.createElement('img');
+                imgElement.src = imgData;
+                drawingImage.appendChild(imgElement);
+
+                const imageData = ctx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height);
+                let minX = drawingCanvas.width, minY = drawingCanvas.height, maxX = 0, maxY = 0;
+                let hasPixels = false;
+
+                for (let i = 0; i < imageData.data.length; i += 4) {
+                    if (imageData.data[i + 3] > 0) {
+                        const x = (i / 4) % drawingCanvas.width;
+                        const y = Math.floor((i / 4) / drawingCanvas.width);
+                        minX = Math.min(minX, x);
+                        minY = Math.min(minY, y);
+                        maxX = Math.max(maxX, x);
+                        maxY = Math.max(maxY, y);
+                        hasPixels = true;
+                    }
+                }
+
+                if (hasPixels) {
+                    const width = maxX - minX + 1;
+                    const height = maxY - minY + 1;
+                    drawingImage.style.left = `${minX}px`;
+                    drawingImage.style.top = `${minY}px`;
+                    drawingImage.style.width = `${width}px`;
+                    drawingImage.style.height = `${height}px`;
+                    
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCtx.drawImage(drawingCanvas, minX, minY, width, height, 0, 0, width, height);
+                    imgElement.src = tempCanvas.toDataURL('image/png');
+                } else {
+                    drawingImage.remove();
+                }
+
+                screenContainer.appendChild(drawingImage);
+                drawingCanvas.remove();
+                drawingCanvas = null;
+                ctx = null;
+
+                commandPrompt.textContent = 'PENCIL. Dibujo finalizado. Presiona ESC para salir.';
+            };
+
+
+            const commands = {
+                'RECT': {
+                    desc: 'Dibuja un rectángulo. Clic para el primer vértice y arrastra.',
+                    execute: () => {
+                        commandPrompt.textContent = 'RECT. Define la primera esquina o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'RECT';
+                    },
+                    clickAction: (e) => {
+                        if (commandState === 'awaiting_first_point') {
+                            firstPoint = { x: e.clientX, y: e.clientY };
+                            commandState = 'awaiting_second_point';
+                            commandPrompt.textContent = 'RECT. Define la esquina opuesta:';
+                        } else if (commandState === 'awaiting_second_point') {
+                            const x1 = Math.min(firstPoint.x, e.clientX);
+                            const y1 = Math.min(firstPoint.y, e.clientY);
+                            const width = Math.abs(firstPoint.x - e.clientX);
+                            const height = Math.abs(firstPoint.y - e.clientY);
+                            const newObject = document.createElement('div');
+                            newObject.className = 'object rect';
+                            newObject.style.left = `${x1}px`;
+                            newObject.style.top = `${y1}px`;
+                            newObject.style.width = `${width}px`;
+                            newObject.style.height = `${height}px`;
+                            screenContainer.appendChild(newObject);
+                            commandPrompt.textContent = 'RECT. Objeto creado. Define una nueva esquina o presiona ESC para finalizar:';
+                            firstPoint = null;
+                            commandState = 'awaiting_first_point';
+                        }
+                    }
+                },
+                'CIRCLE': {
+                    desc: 'Dibuja un círculo. Clic para el centro y otro para el radio.',
+                    execute: () => {
+                        commandPrompt.textContent = 'CIRCLE. Define el punto central o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'CIRCLE';
+                    },
+                    clickAction: (e) => {
+                        if (commandState === 'awaiting_first_point') {
+                            firstPoint = { x: e.clientX, y: e.clientY };
+                            commandState = 'awaiting_second_point';
+                            commandPrompt.textContent = 'CIRCLE. Define el radio:';
+                        } else if (commandState === 'awaiting_second_point') {
+                            const centerX = firstPoint.x;
+                            const centerY = firstPoint.y;
+                            const radius = Math.sqrt(Math.pow(e.clientX - centerX, 2) + Math.pow(e.clientY - centerY, 2));
+                            const newObject = document.createElement('div');
+                            newObject.className = 'object circle';
+                            newObject.style.left = `${centerX - radius}px`;
+                            newObject.style.top = `${centerY - radius}px`;
+                            newObject.style.width = `${radius * 2}px`;
+                            newObject.style.height = `${radius * 2}px`;
+                            screenContainer.appendChild(newObject);
+                            commandPrompt.textContent = 'CIRCLE. Objeto creado. Define un nuevo centro o presiona ESC para finalizar:';
+                            commandState = 'awaiting_first_point';
+                        }
+                    }
+                },
+                'LINE': {
+                    desc: 'Dibuja una línea recta. Clic para el inicio y para el final.',
+                    execute: () => {
+                        commandPrompt.textContent = 'LINE. Define el punto de inicio o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'LINE';
+                    },
+                    clickAction: (e) => {
+                        if (commandState === 'awaiting_first_point') {
+                            firstPoint = { x: e.clientX, y: e.clientY };
+                            commandState = 'awaiting_second_point';
+                            commandPrompt.textContent = 'LINE. Define el punto final:';
+                        } else if (commandState === 'awaiting_second_point') {
+                            const x1 = firstPoint.x;
+                            const y1 = firstPoint.y;
+                            const x2 = e.clientX;
+                            const y2 = e.clientY;
+                            const dx = x2 - x1;
+                            const dy = y2 - y1;
+                            const distance = Math.sqrt(dx * dx + dy * dy);
+                            const angleRad = Math.atan2(dy, dx);
+                            
+                            const newLine = document.createElement('div');
+                            newLine.className = 'object line';
+                            newLine.style.left = `${x1}px`;
+                            newLine.style.top = `${y1}px`;
+                            newLine.style.width = `${distance}px`;
+                            newLine.style.transform = `rotate(${angleRad}rad)`;
+                            screenContainer.appendChild(newLine);
+                            commandPrompt.textContent = 'LINE. Objeto creado. Define un nuevo punto de inicio o presiona ESC para finalizar:';
+                            firstPoint = null;
+                            commandState = 'awaiting_first_point';
+                        }
+                    }
+                },
+                'PENCIL': {
+                    desc: 'Dibuja a mano alzada. Clic y arrastra para dibujar. Suelta y presiona ESC para finalizar.',
+                    execute: () => {
+                        commandPrompt.textContent = 'PENCIL. Clic y arrastra para dibujar. Suelta el clic para ver el cursor. Presiona ESC para finalizar.';
+                        commandState = 'drawing_pencil';
+                        activeCommand = 'PENCIL';
+                    },
+                    setup: () => {
+                        let isDrawing = false;
+                        let lastPoint = null;
+                        
+                        // Si ya existe un canvas, lo dejamos, si no, lo creamos.
+                        if (!drawingCanvas) {
+                            drawingCanvas = document.createElement('canvas');
+                            drawingCanvas.className = 'drawing-canvas';
+                            drawingCanvas.width = screenContainer.offsetWidth;
+                            drawingCanvas.height = screenContainer.offsetHeight;
+                            screenContainer.appendChild(drawingCanvas);
+                            ctx = drawingCanvas.getContext('2d');
+                            ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--highlight-color');
+                            ctx.lineWidth = 2;
+                            ctx.lineJoin = 'round';
+                            ctx.lineCap = 'round';
+                        }
+
+                        const startDrawing = (e) => {
+                            isDrawing = true;
+                            lastPoint = { x: e.clientX, y: e.clientY };
+                            ctx.beginPath();
+                            ctx.moveTo(lastPoint.x, lastPoint.y);
+                        };
+
+                        const draw = (e) => {
+                            if (isDrawing) {
+                                const currentPoint = { x: e.clientX, y: e.clientY };
+                                ctx.lineTo(currentPoint.x, currentPoint.y);
+                                ctx.stroke();
+                                lastPoint = currentPoint;
+                            }
+                        };
+
+                        const stopDrawing = () => {
+                            isDrawing = false;
+                        };
+
+                        screenContainer.addEventListener('mousedown', startDrawing);
+                        screenContainer.addEventListener('mousemove', draw);
+                        screenContainer.addEventListener('mouseup', stopDrawing);
+                        
+                        return () => {
+                            screenContainer.removeEventListener('mousedown', startDrawing);
+                            screenContainer.removeEventListener('mousemove', draw);
+                            screenContainer.removeEventListener('mouseup', stopDrawing);
+                        };
+                    }
+                },
+                'TEXT': {
+                    desc: 'Inserta un objeto de texto. Escribe TEXT <tu texto>.',
+                    execute: () => {
+                        commandPrompt.textContent = 'TEXT. Escribe el texto a insertar:';
+                        commandState = 'awaiting_text_input';
+                        activeCommand = 'TEXT';
+                        commandInput.value = '';
+                    },
+                    textAction: (text) => {
+                        commandPrompt.textContent = 'TEXT. Haz clic para posicionar el texto o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'TEXT_POSITION';
+                        commandInput.dataset.tempText = text;
+                        commandInput.value = '';
+                    },
+                    clickAction: (e) => {
+                        if (activeCommand === 'TEXT_POSITION' && commandState === 'awaiting_first_point') {
+                            const x = e.clientX;
+                            const y = e.clientY;
+                            const textContent = commandInput.dataset.tempText;
+                            const newObject = document.createElement('div');
+                            newObject.className = 'object text';
+                            newObject.textContent = textContent;
+                            newObject.style.left = `${x}px`;
+                            newObject.style.top = `${y}px`;
+                            newObject.style.width = 'auto';
+                            newObject.style.height = 'auto';
+                            screenContainer.appendChild(newObject);
+                            commandPrompt.textContent = `TEXT. Texto "${textContent}" insertado. Haz clic para insertar otro o presiona ESC para finalizar:`;
+                        }
+                    }
+                },
+                'PELOTA': {
+                    desc: 'Crea un objeto con física de rebote.',
+                    execute: () => {
+                        commandPrompt.textContent = 'PELOTA. Haz clic para crearla o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'PELOTA';
+                    },
+                    clickAction: (e) => {
+                        if (commandState === 'awaiting_first_point') {
+                            const x = e.clientX;
+                            const y = e.clientY;
+                            const size = 50;
+                            const newObject = document.createElement('div');
+                            newObject.className = 'object circle';
+                            newObject.style.left = `${x - size / 2}px`;
+                            newObject.style.top = `${y - size / 2}px`;
+                            newObject.style.width = `${size}px`;
+                            newObject.style.height = `${size}px`;
+                            newObject.style.backgroundColor = 'rgba(255, 0, 255, 0.4)';
+                            newObject.style.borderColor = 'var(--highlight-color)';
+                            screenContainer.appendChild(newObject);
+                            let vx = (Math.random() - 0.5) * 10;
+                            let vy = (Math.random() - 0.5) * 10;
+                            let gravity = 0.5;
+                            function animate() {
+                                let currentX = parseFloat(newObject.style.left);
+                                let currentY = parseFloat(newObject.style.top);
+                                vy += gravity;
+                                currentX += vx;
+                                currentY += vy;
+                                if (currentX + size > screenContainer.offsetWidth || currentX < 0) {
+                                    vx *= -1;
+                                    currentX = Math.max(0, Math.min(screenContainer.offsetWidth - size, currentX));
+                                }
+                                if (currentY + size > screenContainer.offsetHeight || currentY < 0) {
+                                    vy *= -0.8;
+                                    currentY = Math.max(0, Math.min(screenContainer.offsetHeight - size, currentY));
+                                    if (Math.abs(vy) < 1 && currentY + size > screenContainer.offsetHeight - 5) {
+                                        vy = 0;
+                                        vx *= 0.9;
+                                    }
+                                }
+                                newObject.style.left = `${currentX}px`;
+                                newObject.style.top = `${currentY}px`;
+                                if (Math.abs(vx) > 0.1 || Math.abs(vy) > 0.1 || currentY + size < screenContainer.offsetHeight - 5) {
+                                    requestAnimationFrame(animate);
+                                }
+                            }
+                            animate();
+                            commandPrompt.textContent = 'PELOTA. Objeto creado. Haz clic para crear otro o presiona ESC para finalizar:';
+                        }
+                    }
+                },
+                'FUEGO': {
+                    desc: 'Genera una explosión de partículas en la ubicación del clic.',
+                    execute: () => {
+                        commandPrompt.textContent = 'FUEGO. Haz clic para generar una explosión o presiona ESC para cancelar:';
+                        commandState = 'awaiting_first_point';
+                        activeCommand = 'FUEGO';
+                    },
+                    clickAction: (e) => {
+                        if (commandState === 'awaiting_first_point') {
+                            const x = e.clientX;
+                            const y = e.clientY;
+                            for (let i = 0; i < 20; i++) {
+                                const particle = document.createElement('div');
+                                particle.className = 'object flame';
+                                particle.style.left = `${x}px`;
+                                particle.style.top = `${y}px`;
+                                const size = Math.random() * 50 + 20;
+                                particle.style.width = `${size}px`;
+                                particle.style.height = `${size}px`;
+                                const angle = Math.random() * 2 * Math.PI;
+                                const distance = Math.random() * 100 + 50;
+                                particle.style.transform = `translate(${Math.cos(angle) * distance}px, ${Math.sin(angle) * distance}px)`;
+                                screenContainer.appendChild(particle);
+                                setTimeout(() => particle.remove(), 1000);
+                            }
+                            commandPrompt.textContent = 'FUEGO. Explosión generada. Haz clic para crear otra o presiona ESC para finalizar:';
+                        }
+                    }
+                },
+                'LLUVIA': {
+                    desc: 'Crea un efecto de lluvia de objetos animados.',
+                    execute: () => {
+                        commandPrompt.textContent = 'LLUVIA. Activando el efecto... Presiona ESC para cancelar.';
+                        commandState = 'active_effect';
+                        activeCommand = 'LLUVIA';
+
+                        const createRaindrop = () => {
+                            if (activeCommand !== 'LLUVIA') {
+                                clearInterval(animationInterval);
+                                return;
+                            }
+                            const newObject = document.createElement('div');
+                            const size = Math.random() * 20 + 5;
+                            newObject.className = 'object circle';
+                            newObject.style.width = `${size}px`;
+                            newObject.style.height = `${size}px`;
+                            newObject.style.left = `${Math.random() * screenContainer.offsetWidth}px`;
+                            newObject.style.top = '-50px';
+                            newObject.style.opacity = Math.random();
+                            newObject.style.backgroundColor = `rgba(255, 0, 255, ${Math.random()})`;
+                            newObject.style.borderColor = `rgba(255, 0, 255, ${Math.random()})`;
+                            screenContainer.appendChild(newObject);
+                            const duration = Math.random() * 2 + 1;
+                            newObject.style.transition = `top ${duration}s linear`;
+                            setTimeout(() => {
+                                newObject.style.top = `${screenContainer.offsetHeight + 50}px`;
+                            }, 50);
+                            setTimeout(() => newObject.remove(), duration * 1000 + 100);
+                        };
+                        
+                        animationInterval = setInterval(() => {
+                            if (activeCommand === 'LLUVIA') {
+                                createRaindrop();
+                            }
+                        }, 100);
+                    },
+                    clickAction: () => {}
+                },
+                'MENU': {
+                    desc: 'Muestra la lista de comandos disponibles.',
+                    execute: () => {
+                        commandMenu.style.display = 'block';
+                        commandPrompt.textContent = 'MENU. Comandos disponibles. Presiona ESC para volver.';
+                        commandInput.value = '';
+                        commandState = 'awaiting_command';
+                        activeCommand = 'MENU';
+                    }
+                },
+                'CLEAR': {
+                    desc: 'Borra todos los objetos del espacio de trabajo.',
+                    execute: () => {
+                        const objects = document.querySelectorAll('.object');
+                        objects.forEach(obj => obj.remove());
+                        commandPrompt.textContent = 'COMANDO: CLEAR. Objetos eliminados.';
+                        resetState();
+                    },
+                    clickAction: () => {}
+                }
+            };
+            
+            const generateCommandMenu = () => {
+                let menuHtml = '';
+                for (const cmd in commands) {
+                    menuHtml += `<p><span>${cmd}</span>: ${commands[cmd].desc}</p>`;
+                }
+                commandMenu.innerHTML = menuHtml;
+            };
+            generateCommandMenu();
+
+            commandPrompt.textContent = 'COMANDO: Escribe un comando. Escribe MENU para ver la lista.';
+
+            screenContainer.addEventListener('mousemove', (e) => {
+                const x = e.clientX;
+                const y = e.clientY;
+                cursorCrosshair.style.setProperty('--x', `${x}px`);
+                cursorCrosshair.style.setProperty('--y', `${y}px`);
+            });
+
+            commandInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const fullCommandInput = commandInput.value.trim();
+                    const parts = fullCommandInput.split(' ');
+                    const command = parts[0].toUpperCase();
+                    const args = parts.slice(1).join(' ');
+                    const cmdInfo = commands[command];
+                    
+                    if (cmdInfo) {
+                        if (activeCommand !== command && commandState !== 'drawing_pencil' && commandState !== 'active_effect' && command !== 'MENU') {
+                           resetState();
+                        }
+                        
+                        if (cmdInfo.setup) {
+                            cmdInfo.execute();
+                            activeListeners = cmdInfo.setup();
+                        } else if (command === 'TEXT' && args.length > 0) {
+                            cmdInfo.textAction(args);
+                        } else if (command === 'TEXT' && args.length === 0) {
+                            cmdInfo.execute();
+                        } else {
+                            cmdInfo.execute();
+                        }
+                        commandInput.value = ''; // Se borra la entrada solo al ejecutar un comando válido
+                    } else {
+                        commandPrompt.textContent = `COMANDO: '${command}' no es un comando válido.`;
+                    }
+                } else if (e.key === 'Escape') {
+                    if (activeCommand === 'PENCIL') {
+                        finalizeDrawing();
+                    }
+                    resetState();
+                    commandPrompt.textContent = 'COMANDO: (Acción cancelada)';
+                }
+            });
+
+            screenContainer.addEventListener('click', (e) => {
+                if (activeCommand && activeCommand !== 'PENCIL' && commands[activeCommand] && commands[activeCommand].clickAction) {
+                    commands[activeCommand].clickAction(e);
+                }
+            });
+
+            commandInput.focus();
+            screenContainer.addEventListener('click', () => {
+                commandInput.focus();
+            });
+        });
+    </script>
+</body>
+</html>

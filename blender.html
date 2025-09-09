@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portafolio 3D | Blender</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- COLORES Y VARIABLES --- */
+        :root {
+            --primary-color: #e67e22; /* Naranja de Blender */
+            --text-color: #f0f0f0;
+            --bg-color: #1a1a1a;
+            --border-color: #3e3e3e;
+            --card-bg: rgba(30, 30, 30, 0.9);
+            --command-color: #00bfff;
+            --input-bg-color: #383838;
+        }
+
+        /* --- ESTILOS GENERALES Y LAYOUT --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* --- HEADER/TOP BAR (COPIADO DEL CÓDIGO CAD) --- */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            color: var(--text-color);
+            z-index: 10;
+        }
+        .top-bar .title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--command-color);
+        }
+        .top-bar .menu-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        .top-bar .btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-family: 'Roboto Mono', monospace;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            transition: color 0.3s ease;
+        }
+        .top-bar .btn:hover {
+            color: var(--command-color);
+        }
+        .top-bar .menu-controls a {
+            color: var(--text-color);
+            transition: color 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+        .top-bar .menu-controls a:hover {
+            color: var(--command-color);
+        }
+        .top-bar .menu-controls svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* --- CONTENEDOR PRINCIPAL DEL PORTAFOLIO --- */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Fondo dinámico */
+        .background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            filter: blur(8px) brightness(0.6);
+            transition: background-image 0.5s ease;
+            z-index: 0;
+        }
+
+        /* Contenedor del portafolio (ahora dentro de main-content) */
+        .portfolio-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 90%;
+            max-width: 1200px;
+            height: 80vh;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Tarjeta del proyecto */
+        .project-card {
+            display: flex;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            height: 100%;
+            transform: scale(0.95);
+            opacity: 0;
+            transition: transform 0.5s ease, opacity 0.5s ease;
+        }
+        
+        .project-card.active {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .project-image-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+        
+        .project-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 10px;
+        }
+
+        .project-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 3rem;
+            text-align: left;
+        }
+
+        .project-info h2 {
+            font-size: 2.5rem;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+        }
+
+        .project-info p {
+            font-size: 1rem;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+
+        .info-section {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .info-section h3 {
+            font-size: 1.2rem;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+        
+        .info-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .info-section ul li {
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+        }
+
+        /* Botones de navegación */
+        .nav-btn {
+            background: rgba(30, 30, 30, 0.7);
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            color: var(--text-color);
+            font-size: 2rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: background-color 0.3s ease, transform 0.3s ease;
+        }
+
+        .nav-btn:hover {
+            background-color: var(--primary-color);
+        }
+        
+        #prev-btn { left: 2%; }
+        #next-btn { right: 2%; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="title">Tomas Suarez Safdie</div>
+        <div class="menu-controls">
+            <a href="index.html" class="btn">Volver a Proyectos</a> 
+            <a href="https://www.instagram.com/tomisafdie/?hl=es-la" target="_blank">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 3H8C5.24 3 3 5.24 3 8V16C3 18.76 5.24 21 8 21H16C18.76 21 21 18.76 21 16V8C21 5.24 18.76 3 16 3ZM12 16.5C9.514 16.5 7.5 14.486 7.5 12C7.5 9.514 9.514 7.5 12 7.5C14.486 7.5 16.5 9.514 16.5 12C16.5 14.486 14.486 16.5 12 16.5ZM17.25 8.25C16.836 8.25 16.5 7.914 16.5 7.5C16.5 7.086 16.836 6.75 17.25 6.75C17.664 6.75 18 7.086 18 7.5C18 7.914 17.664 8.25 17.25 8.25Z" fill="currentColor"/>
+                </svg>
+            </a>
+            <a href="https://mail.google.com/mail/u/0/#inbox?compose=DmwnWrRlQzFbzcgflDkdJXjggKKsqJCwzhxZKRQmFkzHhTkwKMBThrPRzcXrZMbMdHvJpzzqMgHG" target="_blank">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6ZM20 6L12 13L4 6H20ZM20 18H4V8L12 15L20 8V18Z" fill="currentColor"/>
+                </svg>
+            </a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="background" id="background"></div>
+
+        <div class="portfolio-container">
+            <div class="project-card active" id="project-card">
+                <div class="project-image-container">
+                    <img src="" alt="Project Image" class="project-image" id="project-image">
+                </div>
+                <div class="project-info">
+                    <h2 id="project-title"></h2>
+                    <p id="project-description"></p>
+                    <div class="info-section">
+                        <h3>Habilidades Demostradas</h3>
+                        <ul id="skills-list"></ul>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="nav-btn" id="prev-btn">&lt;</button>
+            <button class="nav-btn" id="next-btn">&gt;</button>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const background = document.getElementById('background');
+            const projectCard = document.getElementById('project-card');
+            const projectImage = document.getElementById('project-image');
+            const projectTitle = document.getElementById('project-title');
+            const projectDescription = document.getElementById('project-description');
+            const skillsList = document.getElementById('skills-list');
+            const prevBtn = document.getElementById('prev-btn');
+            const nextBtn = document.getElementById('next-btn');
+
+            const projects = [
+                {
+                    title: "Render de Coche",
+                    description: "Este proyecto se centra en el modelado y la renderización de un vehículo. La atención al detalle en la carrocería y los reflejos de la pintura demuestran un sólido conocimiento de materiales y texturas.",
+                    image: "blender1.png",
+                    bg: "blender1.png",
+                    skills: ["Modelado Poligonal", "Iluminación de Estudio"]
+                },
+                {
+                    title: "Diseño Arquitectónico",
+                    description: "Una visualización arquitectónica de un templo ejipcio. El objetivo fue crear una escena realista con iluminación natural que resalte la estructura y la integración del entorno. Un ejemplo perfecto de visualización fotorrealista.",
+                    image: "blender2.png",
+                    bg: "blender2.png",
+                    skills: ["Visualización Arquitectónica", "Iluminación Ambiental ", "Texturizado de Superficies"]
+                },
+                {
+                    title: "Escena Urbana",
+                    description: "Una composición de una ciudad con un toque futurista. El desafío fue manejar una gran cantidad de objetos y luces para crear una atmósfera de ciencia ficción. Un ejercicio en el manejo de assets y optimización.",
+                    image: "blender3.png",
+                    bg: "blender3.png",
+                    skills: ["Composición de Escena", "Optimización de Mallas"]
+                },
+                {
+                    title: "Render Orgánico",
+                    description: "Un render de un personaje o criatura, mostrando habilidades en el esculpido digital. El enfoque está en la anatomía, las texturas de la piel y la iluminación que da vida al modelo. Un ejemplo de arte orgánico.",
+                    image: "blender4.png",
+                    bg: "blender4.png",
+                    skills: ["Esculpido Digital", "Texturizado de Piel"]
+                }
+            ];
+
+            let currentIndex = 0;
+
+            const updatePortfolio = (index) => {
+                projectCard.classList.remove('active');
+                
+                setTimeout(() => {
+                    const project = projects[index];
+                    projectImage.src = project.image;
+                    projectImage.alt = project.title;
+                    projectTitle.textContent = project.title;
+                    projectDescription.textContent = project.description;
+                    background.style.backgroundImage = `url('${project.bg}')`;
+
+                    skillsList.innerHTML = '';
+                    project.skills.forEach(skill => {
+                        const li = document.createElement('li');
+                        li.textContent = skill;
+                        skillsList.appendChild(li);
+                    });
+                    
+                    projectCard.classList.add('active');
+                }, 500);
+            };
+
+            prevBtn.addEventListener('click', () => {
+                currentIndex = (currentIndex - 1 + projects.length) % projects.length;
+                updatePortfolio(currentIndex);
+            });
+
+            nextBtn.addEventListener('click', () => {
+                currentIndex = (currentIndex + 1) % projects.length;
+                updatePortfolio(currentIndex);
+            });
+
+            updatePortfolio(currentIndex);
+        });
+    </script>
+</body>
+</html>
